@@ -7,17 +7,17 @@ export const BOX_HELP: Record<Box, { name: string; holds: string; how: string }>
   yours: {
     name: "\"Yours\"",
     holds: "What waits on you in this chat: the questions a citizen asked you, and your reminders and stickies.",
-    how: "Tap a choice on a card, or write your own answer in its note, then press Send. A card from another chat shows greyed; tap it to go to that chat with the card open.",
+    how: "Tap a choice on a card, or write your own answer in its note, then press Send. A card from another chat shows greyed; tap it to go to that chat with the card open. The moon on a reminder or sticky sets it on the backburner: it leaves the count and waits in the Backburner fold at the bottom of this box, where Bring back returns it.",
   },
   ours: {
     name: "\"Ours\"",
     holds: "What you and this citizen still have to talk through: topics that read \"Let's discuss: …\", and maps, where a big unknown is split into questions to settle one at a time.",
-    how: "Begin discussion starts the talk in this chat; Begin in a new chat thread starts it in a new thread. When a talk is settled, it leaves \"Ours\" and becomes work in \"Mine\".",
+    how: "Begin discussion starts the talk in this chat; Begin in a new chat thread starts it in a new thread. When a talk is settled, it leaves \"Ours\" and becomes work in \"Mine\". The moon on a talk or map sets it on the backburner: it leaves the count and waits in the Backburner fold at the bottom of this box, where Bring back returns it.",
   },
   mine: {
     name: "\"Mine\"",
     holds: "What this citizen will do: its tasks, and its expeditions, the big builds it has cut into tickets.",
-    how: "Open a task to read it. Act on this, Discuss and Drop are picked like a card's choices, and nothing goes until you press Send.",
+    how: "Open a task to read it. Act on this, Discuss and Drop are picked like a card's choices, and nothing goes until you press Send. The moon on a ticket sets it on the backburner: it leaves the count and waits in the Backburner fold at the bottom of this box, where Bring back returns it.",
   },
 };
 export const BOXES_TAB = "\"Yours\", \"Ours\", \"Mine\"";
