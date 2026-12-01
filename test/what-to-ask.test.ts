@@ -26,7 +26,7 @@ test("a house with four of the six shows them with their questions, and the two 
   assert.deepEqual(r.canAdd.map((c) => c.name), ["Verro", "Vision"]);
   const minnie = r.inHouse.find((c) => c.pocket === "MissMinutes")!;
   assert.equal(minnie.title, "Keeps your time and your tasks");
-  assert.deepEqual(minnie.asks, ["What is waiting on me today?", "Plan my week: what matters most?", "What is on my calendar tomorrow?", "Remind me to call the dentist on Friday."]);
+  assert.deepEqual(minnie.asks, ["What is waiting on me today?", "Plan my week: what matters most?", "What is on my calendar tomorrow?", "Remind me to call the dentist on Friday.", "Track the replies I owe people, as a group of reminders in our chat."]);
   assert.equal(r.canAdd[0]!.asks[0], "Make a first cut of this footage.");
 });
 
