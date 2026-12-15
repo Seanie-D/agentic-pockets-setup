@@ -17,7 +17,8 @@ import { askToPoint } from "../shared/pointer";
 import { TutorialView } from "./tutorial";
 import { WhatToAskView } from "./what-to-ask";
 import { askedTab, askTab, onTabAsked, type HelpTab } from "../shared/help-tab";
-import { PACKS, emptyPick, pickFrom, toggle, view, type Pick } from "../shared/picker";
+import { PACKS } from "../shared/picker";
+import { DOORS, back, choose, doorsFrom, doorsView, openDoors, tick, type Doors } from "../shared/doors";
 import { openExternal } from "./web";
 import { HELP } from "../shared/help-links";
 import { Hello } from "./hello";
@@ -78,7 +79,7 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
   const [code, setCode] = useState("");
   const [jevKey, setJevKey] = useState("");   // the owner's TypeSafe key: optional, never shown (the Jev switch, ticket 03)
   const [userName, setUserName] = useState("");
-  const [pick, setPick] = useState<Pick>(emptyPick());
+  const [doors, setDoors] = useState<Doors>(openDoors());   // the two doors, then the picker (shared/doors.ts)
   const [accounts, setAccounts] = useState<Record<string, string>>({});
   const [extrasOff, setExtrasOff] = useState<string[]>([]);
   const [cafe, setCafe] = useState(false);   // the Paseo Cafe: offered, default off (ticket 009)
@@ -104,7 +105,7 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
   useEffect(() => {
     if (seeded || !st.data || !st.isFetchedAfterMount) return;   // not a cached read from before the screen was rebuilt
     const f = st.data.started?.form;
-    if (f) { setUserName(f.userName); setPick(pickFrom(f.citizens)); setAccounts(f.accounts); setExtrasOff(f.extrasOff); setCleanProfile(f.cleanProfile); setMode(f.mode); setCafe(f.cafe); }
+    if (f) { setUserName(f.userName); setDoors(doorsFrom(f.citizens)); setAccounts(f.accounts); setExtrasOff(f.extrasOff); setCleanProfile(f.cleanProfile); setMode(f.mode); setCafe(f.cafe); }
     setSeeded(true);
   }, [seeded, st.data, st.isFetchedAfterMount]);
 
@@ -119,13 +120,13 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
   const d = st.data;
   // Until the fresh read has seeded the form, nothing can be edited that the seed would overwrite.
   if (!d || !seeded) return <View style={s.screen}><View style={s.body}><Text style={s.muted}>{st.isError ? `Setup could not read this computer: ${String(st.error)}` : "Looking at this computer…"}</Text></View></View>;
-  const v = view(pick);
   const mode: Mode = modePick ?? d.mode ?? DEFAULT_MODE;
   const offered = d.packs.filter((p) => (PACKS as readonly string[]).includes(p.name));
   const ultronPack = d.packs.find((p) => p.name === "Ultron");
   const jarvisPack = d.packs.find((p) => p.name === "Jarvis");
-  // No pick starts a house of Jarvis alone (Sean, 2026-10-14), when the release has him.
-  const canStart = v.citizens.length > 0 || !!jarvisPack;
+  // No pick starts a house of Jarvis alone (Sean, 2026-10-14), when the release has him; Start waits for a door.
+  const dv = doorsView(doors, !!jarvisPack);
+  const canStart = dv.canStart;
   const accountOf = (n: string) => accounts[n] ?? d.accounts[0] ?? "claude";
   const toolsOk = d.tools.every((t) => t.state === "ok");
   // What this Start made, or, on a rebuilt screen, what the last one made (kept by the server until Finish).
@@ -223,11 +224,23 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
         <TextInput accessibilityLabel="Your name" style={s.input} value={userName} onChangeText={setUserName} autoCorrect={false} placeholder="Your first name" placeholderTextColor={c.foregroundMuted} />
 
         <Text style={s.h2}>4. Who would you like to start with?</Text>
+        {/* Two doors first (the owner's card, 2026-12-14): Just Jarvis ends the pick; Pick my team shows the picker. */}
+        {dv.screen === "doors" && <>
+          <Pressable accessibilityRole="button" style={s.card} onPress={() => setDoors(choose("jarvis"))}>
+            <Text style={s.p}>{DOORS.jarvis}</Text>
+            {jarvisPack && <Hello s={s} md={jarvisPack.hello} fallback="The house manager. He keeps your house in order." />}
+          </Pressable>
+          <Pressable accessibilityRole="button" style={s.card} onPress={() => setDoors(choose("team"))}>
+            <Text style={s.p}>{DOORS.team}</Text>
+          </Pressable>
+          <Text style={s.muted}>{dv.later}</Text>
+        </>}
+        {dv.screen === "team" && <>
         <Text style={s.muted}>Tick one to start simple, or none to start with Jarvis alone. You can add more at any time.</Text>
         {offered.map((p) => {
-          const on = pick.packs.includes(p.name);
+          const on = doors.pick.packs.includes(p.name);
           return (
-            <Pressable key={p.name} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[s.card, on && s.picked]} onPress={() => setPick(toggle(pick, p.name))}>
+            <Pressable key={p.name} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[s.card, on && s.picked]} onPress={() => setDoors(tick(doors, p.name))}>
               <Text style={s.p}>{on ? "☑" : "☐"}  {label(p.name)}</Text>
               <Hello s={s} md={p.hello} fallback="A hello page is coming soon." />
               {on && d.accounts.length > 1 && (
@@ -240,17 +253,23 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
           );
         })}
         {ultronPack && (
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: v.ultron !== "free-off", disabled: v.ultron === "locked-on" }} style={[s.card, v.ultron !== "free-off" && s.picked, v.ultron === "locked-on" && s.locked]} onPress={() => setPick(toggle(pick, "Ultron"))}>
-            <Text style={s.p}>{v.ultron !== "free-off" ? "☑" : "☐"}  Ultron{v.ultron === "locked-on" ? " (comes with two or more)" : ""}</Text>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: dv.ultron !== "free-off", disabled: dv.ultron === "locked-on" }} style={[s.card, dv.ultron !== "free-off" && s.picked, dv.ultron === "locked-on" && s.locked]} onPress={() => setDoors(tick(doors, "Ultron"))}>
+            <Text style={s.p}>{dv.ultron !== "free-off" ? "☑" : "☐"}  Ultron{dv.ultron === "locked-on" ? " (comes with two or more)" : ""}</Text>
             <Hello s={s} md={ultronPack.hello} fallback={ULTRON_LINE} />
           </Pressable>
         )}
+        </>}
         {/* Jarvis is placed in every house (ticket 004: "At setup, always"), so he shows ticked and cannot be unticked. */}
-        {jarvisPack && (
+        {jarvisPack && dv.screen !== "doors" && (
           <View accessibilityRole="checkbox" accessibilityState={{ checked: true, disabled: true }} style={[s.card, s.picked, s.locked]}>
             <Text style={s.p}>☑  Jarvis (comes with every house; not counted toward Ultron's two)</Text>
             <Hello s={s} md={jarvisPack.hello} fallback="The house manager. He keeps your house in order." />
           </View>
+        )}
+        {dv.canGoBack && (
+          <Pressable accessibilityRole="button" style={[s.quiet, { alignSelf: "flex-start" }]} onPress={() => setDoors(back(doors))}>
+            <Text style={s.quietText}>{DOORS.back}</Text>
+          </Pressable>
         )}
 
         <Text style={s.h2}>5. How your citizens run</Text>
@@ -297,8 +316,8 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
           <Text style={s.p}>{cafe ? "☑" : "☐"}  {CAFE.offer}</Text>
         </Pressable>}
         <Pressable accessibilityRole="button" style={[s.button, (!canStart || !userName.trim() || doInstall.isPending || needsSignIn) && s.locked]} disabled={!canStart || !userName.trim() || doInstall.isPending || needsSignIn}
-          onPress={() => doInstall.mutate({ userName: userName.trim(), citizens: v.citizens, accounts: Object.fromEntries((v.citizens.length ? v.citizens : ["Jarvis"]).map((n) => [n, accountOf(n)])), extrasOff, cleanProfile, mode, cafe: cafe && !d.cafe })}>
-          <Text style={s.buttonText}>{doInstall.isPending ? "Setting up…" : v.citizens.length ? `Start with ${[...v.citizens, ...(jarvisPack && !v.citizens.includes("Jarvis") ? ["Jarvis"] : [])].map(label).join(", ")}` : jarvisPack ? "Start with Jarvis" : "Pick someone to start with"}</Text>
+          onPress={() => doInstall.mutate({ userName: userName.trim(), citizens: dv.citizens, accounts: Object.fromEntries((dv.citizens.length ? dv.citizens : ["Jarvis"]).map((n) => [n, accountOf(n)])), extrasOff, cleanProfile, mode, cafe: cafe && !d.cafe })}>
+          <Text style={s.buttonText}>{doInstall.isPending ? "Setting up…" : dv.screen === "doors" ? "Choose who to start with" : dv.citizens.length ? `Start with ${[...dv.citizens, ...(jarvisPack && !dv.citizens.includes("Jarvis") ? ["Jarvis"] : [])].map(label).join(", ")}` : jarvisPack ? "Start with Jarvis" : "Pick someone to start with"}</Text>
         </Pressable>
         {doInstall.data && !doInstall.data.ok && <Text style={s.bad}>{doInstall.data.message}</Text>}
         {doInstall.isError && <Text style={s.bad}>Setup stopped: {String(doInstall.error)}. Press the button again to go on.</Text>}
