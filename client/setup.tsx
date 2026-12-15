@@ -19,6 +19,7 @@ import { WhatToAskView } from "./what-to-ask";
 import { askedTab, askTab, onTabAsked, type HelpTab } from "../shared/help-tab";
 import { PACKS } from "../shared/picker";
 import { DOORS, back, choose, doorsFrom, doorsView, openDoors, tick, type Doors } from "../shared/doors";
+import { BackToDoors, TwoDoors } from "./doors";
 import { openExternal } from "./web";
 import { HELP } from "../shared/help-links";
 import { Hello } from "./hello";
@@ -124,9 +125,8 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
   const offered = d.packs.filter((p) => (PACKS as readonly string[]).includes(p.name));
   const ultronPack = d.packs.find((p) => p.name === "Ultron");
   const jarvisPack = d.packs.find((p) => p.name === "Jarvis");
-  // No pick starts a house of Jarvis alone (Sean, 2026-10-14), when the release has him; Start waits for a door.
+  // No pick starts a house of Jarvis alone, when the release has him; Start waits for a door (shared/doors.ts).
   const dv = doorsView(doors, !!jarvisPack);
-  const canStart = dv.canStart;
   const accountOf = (n: string) => accounts[n] ?? d.accounts[0] ?? "claude";
   const toolsOk = d.tools.every((t) => t.state === "ok");
   // What this Start made, or, on a rebuilt screen, what the last one made (kept by the server until Finish).
@@ -224,17 +224,7 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
         <TextInput accessibilityLabel="Your name" style={s.input} value={userName} onChangeText={setUserName} autoCorrect={false} placeholder="Your first name" placeholderTextColor={c.foregroundMuted} />
 
         <Text style={s.h2}>4. Who would you like to start with?</Text>
-        {/* Two doors first (the owner's card, 2026-12-14): Just Jarvis ends the pick; Pick my team shows the picker. */}
-        {dv.screen === "doors" && <>
-          <Pressable accessibilityRole="button" style={s.card} onPress={() => setDoors(choose("jarvis"))}>
-            <Text style={s.p}>{DOORS.jarvis}</Text>
-            {jarvisPack && <Hello s={s} md={jarvisPack.hello} fallback="The house manager. He keeps your house in order." />}
-          </Pressable>
-          <Pressable accessibilityRole="button" style={s.card} onPress={() => setDoors(choose("team"))}>
-            <Text style={s.p}>{DOORS.team}</Text>
-          </Pressable>
-          <Text style={s.muted}>{dv.later}</Text>
-        </>}
+        <TwoDoors s={s} dv={dv} onChoose={(door) => setDoors(choose(door))} />
         {dv.screen === "team" && <>
         <Text style={s.muted}>Tick one to start simple, or none to start with Jarvis alone. You can add more at any time.</Text>
         {offered.map((p) => {
@@ -266,11 +256,7 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
             <Hello s={s} md={jarvisPack.hello} fallback="The house manager. He keeps your house in order." />
           </View>
         )}
-        {dv.canGoBack && (
-          <Pressable accessibilityRole="button" style={[s.quiet, { alignSelf: "flex-start" }]} onPress={() => setDoors(back(doors))}>
-            <Text style={s.quietText}>{DOORS.back}</Text>
-          </Pressable>
-        )}
+        <BackToDoors s={s} dv={dv} onBack={() => setDoors(back())} />
 
         <Text style={s.h2}>5. How your citizens run</Text>
         <Text style={s.muted}>You can change this after setup. Once your first citizen is up, you can ask it about this choice.</Text>
@@ -315,9 +301,9 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
         {!d.cafe && <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: cafe }} style={[s.card, cafe && s.picked]} onPress={() => setCafe(!cafe)}>
           <Text style={s.p}>{cafe ? "☑" : "☐"}  {CAFE.offer}</Text>
         </Pressable>}
-        <Pressable accessibilityRole="button" style={[s.button, (!canStart || !userName.trim() || doInstall.isPending || needsSignIn) && s.locked]} disabled={!canStart || !userName.trim() || doInstall.isPending || needsSignIn}
+        <Pressable accessibilityRole="button" style={[s.button, (!dv.canStart || !userName.trim() || doInstall.isPending || needsSignIn) && s.locked]} disabled={!dv.canStart || !userName.trim() || doInstall.isPending || needsSignIn}
           onPress={() => doInstall.mutate({ userName: userName.trim(), citizens: dv.citizens, accounts: Object.fromEntries((dv.citizens.length ? dv.citizens : ["Jarvis"]).map((n) => [n, accountOf(n)])), extrasOff, cleanProfile, mode, cafe: cafe && !d.cafe })}>
-          <Text style={s.buttonText}>{doInstall.isPending ? "Setting up…" : dv.screen === "doors" ? "Choose who to start with" : dv.citizens.length ? `Start with ${[...dv.citizens, ...(jarvisPack && !dv.citizens.includes("Jarvis") ? ["Jarvis"] : [])].map(label).join(", ")}` : jarvisPack ? "Start with Jarvis" : "Pick someone to start with"}</Text>
+          <Text style={s.buttonText}>{doInstall.isPending ? "Setting up…" : dv.screen === "doors" ? DOORS.choose : dv.citizens.length ? `Start with ${[...dv.citizens, ...(jarvisPack && !dv.citizens.includes("Jarvis") ? ["Jarvis"] : [])].map(label).join(", ")}` : jarvisPack ? "Start with Jarvis" : "Pick someone to start with"}</Text>
         </Pressable>
         {doInstall.data && !doInstall.data.ok && <Text style={s.bad}>{doInstall.data.message}</Text>}
         {doInstall.isError && <Text style={s.bad}>Setup stopped: {String(doInstall.error)}. Press the button again to go on.</Text>}

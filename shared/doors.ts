@@ -8,6 +8,7 @@ export const DOORS = {
   team: "Pick my team",
   later: "You can always add or remove citizens later.",
   back: "Back to the two choices",
+  choose: "Choose who to start with",   // the Start button, until a door is chosen
 } as const;
 
 export type Door = "none" | "jarvis" | "team";
@@ -15,14 +16,15 @@ export interface Doors { door: Door; pick: Pick }
 
 export const openDoors = (): Doors => ({ door: "none", pick: emptyPick() });
 export const choose = (door: "jarvis" | "team"): Doors => ({ door, pick: emptyPick() });
-export const back = (_s: Doors): Doors => openDoors();
+export const back = openDoors;   // the way back clears the pick
 
 // A tick reaches the picker only where the picker shows: behind the team door, or in a release with no Jarvis.
 export function tick(s: Doors, name: string): Doors {
   return s.door === "jarvis" ? s : { ...s, pick: toggle(s.pick, name) };
 }
 
-// The doors as the last Start left them, from the citizens it sent: none sent was Jarvis alone.
+// The doors as the last Start left them, from the citizens it sent, so a rebuilt screen keeps the pick (setup.tsx's
+// seed). None sent was Jarvis alone, by either door, and the Jarvis door starts exactly that.
 export function doorsFrom(citizens: readonly string[]): Doors {
   return citizens.length ? { door: "team", pick: pickFrom(citizens) } : choose("jarvis");
 }

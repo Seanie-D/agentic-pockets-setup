@@ -1,4 +1,4 @@
-// Setup's two doors on "Who would you like to start with?" (Sean's card, 2026-12-14 7:24 PM CST): "Just Jarvis
+// Setup's two doors on "Who would you like to start with?" (the owner's card, 2026-12-14 7:24 PM CST): "Just Jarvis
 // (recommended, unless you already know you have specific use cases)" or "Pick my team", and a line that citizens can
 // always be added or removed later.
 //   node --test test/doors.test.ts
@@ -42,13 +42,14 @@ test("Pick my team shows the picker, and the Ultron rule holds", () => {
 
 test("the way back returns to the two doors and clears the pick", () => {
   const picked = tick(tick(choose("team"), "Verro"), "Vision");
-  const b = back(picked);
+  const b = back();
+  assert.notDeepEqual(picked.pick.packs, []);
   assert.equal(doorsView(b, true).screen, "doors");
   assert.deepEqual(b.pick.packs, []);
   assert.equal(b.pick.ultronByHand, false);
   // and the team door opened again starts empty
   assert.deepEqual(doorsView(choose("team"), true).citizens, []);
-  assert.equal(doorsView(back(choose("jarvis")), true).screen, "doors");
+  assert.equal(doorsView(back(), true).screen, "doors");
 });
 
 test("a release without Jarvis has no Jarvis door: the picker shows at once, with no way back", () => {
@@ -68,7 +69,8 @@ test("a rebuilt screen comes back behind the door the last Start used", () => {
   assert.deepEqual(doorsView(t, true).citizens, ["Ultron", "Verro", "Vision"]);
 });
 
-test("the setup screen draws the doors from this module, with the later line and the way back", () => {
+// The drawing itself is checked in test/doors.render.test.ts; this checks the setup screen places it.
+test("the setup screen places the two doors and the way back", () => {
   const src = fs.readFileSync(path.join(import.meta.dirname, "..", "client", "setup.tsx"), "utf8");
-  for (const piece of ["DOORS.jarvis", "DOORS.team", "dv.later", "DOORS.back", "doorsView("]) assert.ok(src.includes(piece), piece);
+  for (const piece of ["<TwoDoors ", "<BackToDoors ", "doorsView("]) assert.ok(src.includes(piece), piece);
 });
