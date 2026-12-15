@@ -18,14 +18,13 @@ import { TutorialView } from "./tutorial";
 import { WhatToAskView } from "./what-to-ask";
 import { askedTab, askTab, onTabAsked, type HelpTab } from "../shared/help-tab";
 import { PACKS } from "../shared/picker";
-import { DOORS, choose, doorsFrom, doorsView, openDoors, shownName, tick, type Doors } from "../shared/doors";
+import { DOORS, choose, doorsFrom, doorsView, openDoors, setAccount, shownName, tick, type Doors } from "../shared/doors";
 import { StartWith, TickCard } from "./doors";
 import { openExternal } from "./web";
 import { HELP } from "../shared/help-links";
 import { Hello } from "./hello";
 import { HouseStatus } from "./house-status";
 
-const label = shownName;
 // The Jev field's line (the Jev switch, ticket 03): what Jev is, and that the key is the owner's and billed to them.
 const JEV_LINE = "Jev (optional): the spinal cord of your citizens' brains. The thinking model decides; Jev takes the quick reflexes, like yes/no picks, and brings up memories. It needs your own TypeSafe key, and TypeSafe bills you for it. Paste your key here, or leave this empty.";
 const ULTRON_LINE = "The Orchestrator, a catch-all agent that can coordinate efforts to your other Pocket Citizens or be your funnel for everything. One-size-fits-all, a more dialed-in Claude type experience that remembers who you are and what you need.";
@@ -84,7 +83,6 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
   const [jevKey, setJevKey] = useState("");   // the owner's TypeSafe key: optional, never shown (the Jev switch, ticket 03)
   const [userName, setUserName] = useState("");
   const [doors, setDoors] = useState<Doors>(openDoors());   // step 4: Just Jarvis or Pick my team, and its picker (shared/doors.ts)
-  const [accounts, setAccounts] = useState<Record<string, string>>({});
   const [extrasOff, setExtrasOff] = useState<string[]>([]);
   const [cafe, setCafe] = useState(false);   // the Paseo Cafe: offered, default off (ticket 009)
   // The form starts from the house's own mode (a screen reopened before Finish), until the user picks.
@@ -109,7 +107,7 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
   useEffect(() => {
     if (seeded || !st.data || !st.isFetchedAfterMount) return;   // not a cached read from before the screen was rebuilt
     const f = st.data.started?.form;
-    if (f) { setUserName(f.userName); setDoors(doorsFrom(f.citizens)); setAccounts(f.accounts); setExtrasOff(f.extrasOff); setCleanProfile(f.cleanProfile); setMode(f.mode); setCafe(f.cafe); }
+    if (f) { setUserName(f.userName); setDoors(doorsFrom(f.citizens, f.accounts)); setExtrasOff(f.extrasOff); setCleanProfile(f.cleanProfile); setMode(f.mode); setCafe(f.cafe); }
     setSeeded(true);
   }, [seeded, st.data, st.isFetchedAfterMount]);
 
@@ -130,7 +128,7 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
   const jarvisPack = d.packs.find((p) => p.name === "Jarvis");
   // Just Jarvis is chosen when the page opens, and starts a house of Jarvis alone; a release without him shows the picker (shared/doors.ts).
   const dv = doorsView(doors, !!jarvisPack);
-  const accountOf = (n: string) => accounts[n] ?? d.accounts[0] ?? "claude";
+  const accountOf = (n: string) => doors.accounts[n] ?? d.accounts[0] ?? "claude";
   const toolsOk = d.tools.every((t) => t.state === "ok");
   // What this Start made, or, on a rebuilt screen, what the last one made (kept by the server until Finish).
   const made = doInstall.data?.ok === true ? doInstall.data : d.started?.result?.ok === true ? d.started.result : null;
@@ -158,7 +156,7 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
     <ScrollView style={s.screen}><View style={s.body}>
       <Text style={s.h1}>You're good to go!</Text>
       {made?.steps.map((x) => <Text key={x} style={s.muted}>✓ {x}</Text>)}
-      <FirstTurnLine s={s} citizen={label(made?.firstDesk?.citizen ?? "")} agentId={made?.firstDesk?.agentId ?? null} />
+      <FirstTurnLine s={s} citizen={shownName(made?.firstDesk?.citizen ?? "")} agentId={made?.firstDesk?.agentId ?? null} />
       <Pressable accessibilityRole="button" style={[s.button, doFinish.isPending && s.locked]} disabled={doFinish.isPending} onPress={() => doFinish.mutate({})}><Text style={s.buttonText}>Finish setup</Text></Pressable>
       {doFinish.isError && <Text style={s.bad}>{String(doFinish.error)}</Text>}
     </View></ScrollView>
@@ -232,11 +230,11 @@ export function SetupScreen({ theme, layout, navigation }: PluginScreenProps) {
           {offered.map((p) => {
             const on = doors.pick.packs.includes(p.name);
             return (
-              <TickCard key={p.name} s={s} c={c} on={on} title={label(p.name)} onPress={() => setDoors(tick(doors, p.name))}>
+              <TickCard key={p.name} s={s} c={c} on={on} title={shownName(p.name)} onPress={() => setDoors(tick(doors, p.name))}>
                 <Hello s={s} md={p.hello} fallback="A hello page is coming soon." />
                 {on && d.accounts.length > 1 && (
                   <View style={s.row}>{d.accounts.map((a) => (
-                    <Pressable key={a} accessibilityRole="radio" accessibilityState={{ selected: accountOf(p.name) === a }} style={[s.quiet, accountOf(p.name) === a && s.picked]} onPress={() => setAccounts({ ...accounts, [p.name]: a })}>
+                    <Pressable key={a} accessibilityRole="radio" accessibilityState={{ selected: accountOf(p.name) === a }} style={[s.quiet, accountOf(p.name) === a && s.picked]} onPress={() => setDoors(setAccount(doors, p.name, a))}>
                       <Text style={s.quietText}>{a}</Text>
                     </Pressable>))}</View>
                 )}

@@ -22,13 +22,18 @@ const SHOWN: Record<string, string> = { MissMinutes: "Miss Minutes" };
 export const shownName = (n: string) => SHOWN[n] ?? n;
 
 export type Door = "jarvis" | "team";
-export interface Doors { door: Door; pick: Pick }
+// accounts: the Claude account picked for a ticked citizen, where the computer has more than one.
+export interface Doors { door: Door; pick: Pick; accounts: Readonly<Record<string, string>> }
 
-export const openDoors = (): Doors => ({ door: "jarvis", pick: emptyPick() });
+export const openDoors = (): Doors => ({ door: "jarvis", pick: emptyPick(), accounts: {} });
 
-// Tapping a choice: the one already picked stays as it is; the other starts with no ticks.
+// Tapping a choice: the one already picked stays as it is; the other starts with no ticks and no account picks.
 export function choose(s: Doors, door: Door): Doors {
-  return s.door === door ? s : { door, pick: emptyPick() };
+  return s.door === door ? s : { door, pick: emptyPick(), accounts: {} };
+}
+
+export function setAccount(s: Doors, name: string, account: string): Doors {
+  return { ...s, accounts: { ...s.accounts, [name]: account } };
 }
 
 // A tick goes to the picker. It counts only where the picker shows (doorsView): inside Pick my team, or in a release
@@ -37,10 +42,10 @@ export function tick(s: Doors, name: string): Doors {
   return { ...s, pick: toggle(s.pick, name) };
 }
 
-// The step as the last Start left it, from the citizens it sent, so a rebuilt screen keeps the pick (setup.tsx's
-// seed). None sent was Jarvis alone, which Just Jarvis starts exactly.
-export function doorsFrom(citizens: readonly string[]): Doors {
-  return citizens.length ? { door: "team", pick: pickFrom(citizens) } : openDoors();
+// The step as the last Start left it, from the citizens and accounts it sent, so a rebuilt screen keeps the pick
+// (setup.tsx's seed). None sent was Jarvis alone, which Just Jarvis starts exactly.
+export function doorsFrom(citizens: readonly string[], accounts: Readonly<Record<string, string>>): Doors {
+  return citizens.length ? { door: "team", pick: pickFrom(citizens), accounts } : openDoors();
 }
 
 export interface DoorsView {

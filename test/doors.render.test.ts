@@ -38,13 +38,15 @@ export const html = (dv, on) => renderToStaticMarkup(<StartWith s={s} c={c} dv={
 }
 
 const noKit = !fs.existsSync(path.join(mods, "react-native-web"));
-const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
+// The tags of one role, and how many of them are checked, whatever order the kit writes their attributes in.
+const tags = (html: string, role: string) => (html.match(/<[^>]+>/g) ?? []).filter((x) => x.includes(`role="${role}"`));
+const checked = (html: string, role: string) => tags(html, role).filter((x) => x.includes('aria-checked="true"')).length;
 
 test("on open, both choices show with Just Jarvis picked and Recommended, the later line under them, and no tick list", { skip: noKit }, async () => {
   const html = await draw(doorsView(openDoors(), true), []);
   for (const words of [DOORS.jarvis, DOORS.recommended, DOORS.jarvisLine, DOORS.team, DOORS.teamLine, DOORS.later]) assert.ok(html.includes(words), words);
-  assert.equal(count(html, /role="radio"/g), 2);
-  assert.equal(count(html, /role="radio"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="radio"/g), 1);
+  assert.equal(tags(html, "radio").length, 2);
+  assert.equal(checked(html, "radio"), 1);
   assert.ok(html.indexOf(DOORS.jarvis) < html.indexOf(DOORS.team), "Just Jarvis comes first");
   assert.ok(!html.includes(DOORS.guide), "no tick list behind Just Jarvis");
   assert.ok(!html.includes("Verro"));
@@ -56,8 +58,8 @@ test("Pick my team opens the tick list inside it: drawn boxes, two ticked, both 
   const dv = doorsView(tick(tick(choose(openDoors(), "team"), "MissMinutes"), "Vision"), true);
   const html = await draw(dv, ["MissMinutes", "Vision"]);
   for (const words of [DOORS.jarvis, DOORS.team, DOORS.guide, DOORS.later, "Verro", "Friday"]) assert.ok(html.includes(words), words);
-  assert.equal(count(html, /role="checkbox"/g), 4);
-  assert.equal(count(html, /role="checkbox"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="checkbox"/g), 2);
+  assert.equal(tags(html, "checkbox").length, 4);
+  assert.equal(checked(html, "checkbox"), 2);
   assert.ok(html.indexOf(DOORS.guide) > html.indexOf(DOORS.team) && html.indexOf(DOORS.guide) < html.indexOf(DOORS.later), "the list sits inside Pick my team, above the later line");
   assert.ok(!html.includes("Back to the two choices"));
   assert.doesNotMatch(html, /[☐☑]/);
@@ -65,7 +67,7 @@ test("Pick my team opens the tick list inside it: drawn boxes, two ticked, both 
 
 test("a release without Jarvis draws the tick list straight away, with no choices", { skip: noKit }, async () => {
   const html = await draw(doorsView(openDoors(), false), []);
-  assert.equal(count(html, /role="radio"/g), 0);
+  assert.equal(tags(html, "radio").length, 0);
   assert.ok(!html.includes(DOORS.jarvis));
   assert.ok(html.includes("Verro"));
   assert.ok(html.includes(DOORS.later));

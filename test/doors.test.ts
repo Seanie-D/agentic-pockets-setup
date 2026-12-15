@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { DOORS, choose, doorsFrom, doorsView, openDoors, tick } from "../shared/doors.ts";
+import { DOORS, choose, doorsFrom, doorsView, openDoors, setAccount, tick } from "../shared/doors.ts";
 
 test("the step opens with Just Jarvis chosen, and the last button is live: Set up my house with Jarvis", () => {
   const v = doorsView(openDoors(), true);
@@ -57,6 +57,14 @@ test("tapping the other choice is the way back: to Just Jarvis clears the team's
   assert.ok(!("back" in DOORS));
 });
 
+test("a team's account picks go with its ticks: switching to Just Jarvis and back starts them fresh", () => {
+  const picked = setAccount(tick(choose(openDoors(), "team"), "Verro"), "Verro", "claude-personal");
+  assert.deepEqual(picked.accounts, { Verro: "claude-personal" });
+  assert.deepEqual(choose(picked, "team").accounts, { Verro: "claude-personal" });
+  assert.deepEqual(choose(picked, "jarvis").accounts, {});
+  assert.deepEqual(choose(choose(picked, "jarvis"), "team").accounts, {});
+});
+
 test("a release without Jarvis has no two choices: the tick list shows straight away", () => {
   const v = doorsView(openDoors(), false);
   assert.equal(v.choices, false);
@@ -80,9 +88,10 @@ test("the last button never reads Choose who to start with, in any state", () =>
 });
 
 test("a rebuilt screen comes back on the choice the last Start used, with its ticks", () => {
-  assert.equal(doorsView(doorsFrom([]), true).door, "jarvis");
-  const t = doorsFrom(["Ultron", "Verro", "Vision"]);
+  assert.equal(doorsView(doorsFrom([], {}), true).door, "jarvis");
+  const t = doorsFrom(["Ultron", "Verro", "Vision"], { Verro: "claude-personal" });
   assert.equal(doorsView(t, true).door, "team");
+  assert.deepEqual(t.accounts, { Verro: "claude-personal" });
   assert.deepEqual(doorsView(t, true).citizens, ["Ultron", "Verro", "Vision"]);
 });
 
