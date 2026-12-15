@@ -1,53 +1,76 @@
-// Setup's two doors on "Who would you like to start with?" (the owner's card, 2026-12-14 7:24 PM CST). The step opens
-// on two choices: Just Jarvis, which ends the pick with Jarvis alone, or Pick my team, which shows the picker in
-// picker.ts unchanged. The way back returns to the two doors and clears the pick.
+// Setup's step 4, "Who would you like to start with?": one stacked group of two choices (the owner's pick of option C,
+// 2026-12-14). Just Jarvis is chosen when the page opens and starts the house with Jarvis alone; Pick my team opens the
+// picker in picker.ts, unchanged, inside it. Tapping the other choice is the way back, and moving to Just Jarvis clears
+// the team's ticks. The last button always reads as setting up the house.
 import { emptyPick, pickFrom, toggle, view, type Pick, type UltronState } from "./picker.ts";
 
 export const DOORS = {
-  jarvis: "Just Jarvis (recommended, unless you already know you have specific use cases)",
+  jarvis: "Just Jarvis",
+  recommended: "Recommended",
+  jarvisLine: "Unless you already know you have specific use cases.",
   team: "Pick my team",
+  teamLine: "For when you already know the jobs.",
+  guide: "Tick the citizens you want. Jarvis comes with every house. With two or more, Ultron joins to lead them.",
+  guideNoJarvis: "Tick the citizens you want. With two or more, Ultron joins to lead them.",
   later: "You can always add or remove citizens later.",
-  back: "Back to the two choices",
-  choose: "Choose who to start with",   // the Start button, until a door is chosen
+  none: "Pick someone to start with",   // the last button, in a release with no Jarvis and nobody ticked
+  settingUp: "Setting up…",
 } as const;
 
-export type Door = "none" | "jarvis" | "team";
+// A citizen's name as a person reads it.
+const SHOWN: Record<string, string> = { MissMinutes: "Miss Minutes" };
+export const shownName = (n: string) => SHOWN[n] ?? n;
+
+export type Door = "jarvis" | "team";
 export interface Doors { door: Door; pick: Pick }
 
-export const openDoors = (): Doors => ({ door: "none", pick: emptyPick() });
-export const choose = (door: "jarvis" | "team"): Doors => ({ door, pick: emptyPick() });
-export const back = openDoors;   // the way back clears the pick
+export const openDoors = (): Doors => ({ door: "jarvis", pick: emptyPick() });
 
-// A tick reaches the picker only where the picker shows: behind the team door, or in a release with no Jarvis.
-export function tick(s: Doors, name: string): Doors {
-  return s.door === "jarvis" ? s : { ...s, pick: toggle(s.pick, name) };
+// Tapping a choice: the one already picked stays as it is; the other starts with no ticks.
+export function choose(s: Doors, door: Door): Doors {
+  return s.door === door ? s : { door, pick: emptyPick() };
 }
 
-// The doors as the last Start left them, from the citizens it sent, so a rebuilt screen keeps the pick (setup.tsx's
-// seed). None sent was Jarvis alone, by either door, and the Jarvis door starts exactly that.
+// A tick goes to the picker. It counts only where the picker shows (doorsView): inside Pick my team, or in a release
+// with no Jarvis, whose step opens on the picker while its door still reads "jarvis".
+export function tick(s: Doors, name: string): Doors {
+  return { ...s, pick: toggle(s.pick, name) };
+}
+
+// The step as the last Start left it, from the citizens it sent, so a rebuilt screen keeps the pick (setup.tsx's
+// seed). None sent was Jarvis alone, which Just Jarvis starts exactly.
 export function doorsFrom(citizens: readonly string[]): Doors {
-  return citizens.length ? { door: "team", pick: pickFrom(citizens) } : choose("jarvis");
+  return citizens.length ? { door: "team", pick: pickFrom(citizens) } : openDoors();
 }
 
 export interface DoorsView {
-  screen: "doors" | "jarvis" | "team";
-  later: string | null;      // the add-or-remove-later line, on the two-door screen only
-  canGoBack: boolean;
+  door: Door;
+  choices: boolean;          // the two choices show: only in a release that has Jarvis
+  teamOpen: boolean;         // the tick list shows
+  guide: string;             // the line above the tick list
+  later: string;             // the add-or-remove-later line, under the group
   citizens: string[];        // what the Start step sends; none means Jarvis alone
   ultron: UltronState;
   canStart: boolean;
+  start: string;             // the last button's words
 }
 
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
 export function doorsView(s: Doors, hasJarvis: boolean): DoorsView {
-  // With no Jarvis in the release there is no Jarvis door, so the picker shows at once.
-  const screen: DoorsView["screen"] = !hasJarvis ? "team" : s.door === "none" ? "doors" : s.door;
-  const v = view(screen === "team" ? s.pick : emptyPick());
+  // With no Jarvis in the release there is no Just Jarvis, so the picker shows at once.
+  const teamOpen = !hasJarvis || s.door === "team";
+  const v = view(teamOpen ? s.pick : emptyPick());
+  const names = [...v.citizens.map(shownName), ...(hasJarvis ? ["Jarvis"] : [])];
   return {
-    screen,
-    later: screen === "doors" ? DOORS.later : null,
-    canGoBack: hasJarvis && screen !== "doors",
+    door: hasJarvis ? s.door : "team",
+    choices: hasJarvis,
+    teamOpen,
+    guide: hasJarvis ? DOORS.guide : DOORS.guideNoJarvis,
+    later: DOORS.later,
     citizens: v.citizens,
     ultron: v.ultron,
-    canStart: screen !== "doors" && (v.citizens.length > 0 || hasJarvis),
+    canStart: names.length > 0,
+    start: names.length ? `Set up my house with ${andList(names)}` : DOORS.none,
   };
 }
